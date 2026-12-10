@@ -46,3 +46,4 @@ Ver historico do git. Atualize esta secao ao fim de cada etapa.
 - Pendentes: PCH Rio Piracicaba (nao achada no OSM nem na BDGD; precisa de coordenadas/nome do usuario);
   SE Joao Monlevade 2 nao existe na camada SUB da BDGD (so JM 3, 4 e 5).
 - Overpass API bloqueia este IP; usar Nominatim com 1 req/s.
+- Layout responsivo (<=760px): painel vira gaveta com botao Painel; religadores a partir do zoom 14; rotulos de locais so a partir do zoom 14.

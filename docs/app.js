@@ -74,7 +74,7 @@
   }
   // zoom minimo para exibir cada tipo (evita poluir o mapa com milhares de simbolos)
   function zMin(s) {
-    if (s.tip === '32' || s.tip === '29' || s.tip === '30' || s.tip === '53') return 0;
+    if (s.tip === '32' || s.tip === '29' || s.tip === '30' || s.tip === '53') return 14;
     if (s.tip === '33' || s.tip === '34') return 15;
     if (s.tipo === 'fusivel') return 16;
     return 14;
@@ -93,7 +93,7 @@
       const ll = L.latLng(s.p[1], s.p[0]);
       if (!b.contains(ll)) return;
       const y = simbolo(s, s.estado);
-      const m = L.marker(ll, { icon: L.divIcon({ className: '', html: y.html, iconSize: [y.w, y.h], iconAnchor: [y.w / 2, y.h / 2] }), zIndexOffset: zMin(s) === 0 ? 500 : 0 });
+      const m = L.marker(ll, { icon: L.divIcon({ className: '', html: y.html, iconSize: [y.w, y.h], iconAnchor: [y.w / 2, y.h / 2] }), zIndexOffset: s.tip === '32' || s.tip === '29' ? 500 : 0 });
       m.bindTooltip(() => descSw(s), { sticky: true });
       m.on('click', () => { s.estado = !s.estado; atualizar(); });
       grpSw.addLayer(m);
@@ -160,6 +160,7 @@
     const z = map.getZoom();
     const set = (g, on) => { if (on && !map.hasLayer(g)) map.addLayer(g); if (!on && map.hasLayer(g)) map.removeLayer(g); };
     set(grpTfPonto, z >= 15 && z < 17); set(grpTfIcone, z >= 17);
+    map.getContainer().classList.toggle('z-baixo', z < 14);
     renderSw(); atualizarIcones();
   }
   map.on('zoomend moveend', zoomCamadas);
@@ -234,6 +235,15 @@
     ll.appendChild(d);
   });
   document.getElementById('c-lugares').onchange = e => { if (e.target.checked) map.addLayer(grpLug); else map.removeLayer(grpLug); };
+
+  // painel recolhivel em telas estreitas
+  const alterna = aberto => { document.body.classList.toggle('painel-aberto', aberto); setTimeout(() => map.invalidateSize(), 250); };
+  document.getElementById('menu').onclick = () => alterna(true);
+  document.getElementById('fechar-painel').onclick = () => alterna(false);
+  // em tela estreita, escolher um local ou chave da lista fecha o painel para mostrar o mapa
+  document.getElementById('painel').addEventListener('click', e => {
+    if (window.innerWidth <= 760 && e.target.closest('.na')) alterna(false);
+  });
 
   const todos = L.latLngBounds(NODE.map(n => [n[1], n[0]]));
   map.fitBounds(todos.pad(0.02));
