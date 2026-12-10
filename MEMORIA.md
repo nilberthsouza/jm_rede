@@ -35,3 +35,4 @@ Ver historico do git. Atualize esta secao ao fim de cada etapa.
   fosse restrito aos nos do proprio alimentador (corrigido).
 - Pendente: publicar no GitHub (repo + Pages /docs) - precisa confirmacao do usuario;
   conferir tipos de chave (TIP_UNID) com o dicionario ANEEL.
+- Publicado: https://github.com/nilberthsouza/jm_rede ; Pages https://nilberthsouza.github.io/jm_rede/ (main, /docs)
