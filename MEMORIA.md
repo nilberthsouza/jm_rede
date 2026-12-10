@@ -25,3 +25,13 @@ Fonte: BDGD CEMIG-D 2025-12-31 em D:\BDGD (fora do repo, nao versionada).
 
 ## Estado
 Ver historico do git. Atualize esta secao ao fim de cada etapa.
+
+## Estado (2026-12-10)
+- Feito: extracao, grafo simplificado (13 mil trechos, 4753 TF, 5092 chaves, 381 NA),
+  site em docs/ (manobra de chaves, energizacao por BFS), tabela chaves_na.csv
+  (77 chaves NA interligam alimentadores diferentes).
+- Todos os 10 alimentadores ficam 100% energizados no estado normal.
+- Descoberta: regulador na SE ligava nos de varios alimentadores se o raio nao
+  fosse restrito aos nos do proprio alimentador (corrigido).
+- Pendente: publicar no GitHub (repo + Pages /docs) - precisa confirmacao do usuario;
+  conferir tipos de chave (TIP_UNID) com o dicionario ANEEL.
