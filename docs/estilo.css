@@ -25,3 +25,6 @@ h2{font-size:13px;margin:14px 0 6px;border-top:1px solid #ddd;padding-top:8px}
 .ic-tf{font:bold 10px monospace;white-space:nowrap;background:rgba(255,255,255,.88);border:1px solid #444;padding:0 2px;line-height:12px;text-align:center}
 .ic-tf.off{color:#888;border-color:#aaa}
 .ic-eq{font:bold 10px monospace;background:#fff;border:1px solid #333;padding:0 2px;line-height:12px;text-align:center}
+.leg-sw{display:flex;align-items:center;gap:6px;margin:2px 0}
+.leg-ic{display:inline-flex;width:38px;justify-content:center}
+.rotulo{background:rgba(255,255,255,.8);border:0;box-shadow:none;font-weight:600;font-size:11px;padding:0 3px}

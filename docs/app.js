@@ -49,29 +49,56 @@
     p.addTo(map); polys.push(p);
   });
 
-  // chaves
-  const grpFino = L.layerGroup(), grpMedio = L.layerGroup(), grpFixo = L.layerGroup();
-  const swMark = [];
+  // chaves: um simbolo por TIP_UNID (Manual da BDGD), desenhado em SVG
+  R.switches.forEach(s => { s.fechada0 = s.fechada; });
+  function simbolo(s, estado) {
+    const f = estado, ink = f ? '#fff' : '#d00', bg = f ? '#222' : '#fff', bd = f ? '#222' : '#d00', sw = f ? 1 : 2;
+    const t = s.tip;
+    const svg = (w, h, corpo) => `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">${corpo}</svg>`;
+    const txt = (x, y, c, sz) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="${sz || 9}" fill="${ink}">${c}</text>`;
+    if (t === '32') return { w: 34, h: 16, html: `<div class="ic-r ${f ? 'f' : 'a'}">[ R ]</div>` };
+    if (t === '29' || t === '30' || t === '53') return { w: 34, h: 16, html: `<div class="ic-r ${f ? 'f' : 'a'}">[ D ]</div>` };
+    if (['22', '23', '24', '25', '26', '46'].includes(t))
+      return { w: 16, h: 10, html: svg(16, 10, `<rect x="1" y="1" width="14" height="8" rx="1" fill="${bg}" stroke="${bd}" stroke-width="${sw}"/><line x1="3" y1="5" x2="13" y2="5" stroke="${f ? '#fff' : '#d00'}" stroke-width="1"/>`) };
+    if (t === '27') return { w: 20, h: 12, html: svg(20, 12, `<rect x="1" y="1" width="18" height="10" rx="1" fill="${bg}" stroke="${bd}" stroke-width="${sw}"/>${txt(10, 9, 'FR', 8)}`) };
+    if (t === '19' || t === '31') {
+      const lamina = f ? '<line x1="3" y1="9" x2="17" y2="9"' : '<line x1="3" y1="9" x2="15" y2="2"';
+      return { w: 20, h: 12, html: svg(20, 12, `${lamina} stroke="${f ? '#222' : '#d00'}" stroke-width="2.4"/><circle cx="3" cy="9" r="2.3" fill="#fff" stroke="${f ? '#222' : '#d00'}" stroke-width="1.5"/><circle cx="17" cy="9" r="2.3" fill="#fff" stroke="${f ? '#222' : '#d00'}" stroke-width="1.5"/>`) };
+    }
+    if (t === '16') return { w: 16, h: 16, html: svg(16, 16, `<circle cx="8" cy="8" r="7" fill="${bg}" stroke="${bd}" stroke-width="${sw}"/>${txt(8, 11.5, 'G')}`) };
+    if (t === '33' || t === '34')
+      return { w: 18, h: 18, html: svg(18, 18, `<polygon points="9,1 17,9 9,17 1,9" fill="${bg}" stroke="${bd}" stroke-width="${sw}"/>${txt(9, 12, t === '33' ? '3' : '1')}`) };
+    if (t === '36' || t === '35')
+      return { w: 18, h: 17, html: svg(18, 17, `<polygon points="9,1 17,16 1,16" fill="${bg}" stroke="${bd}" stroke-width="${sw}"/>${txt(9, 13.5, 'S', 8)}`) };
+    return { w: 12, h: 12, html: svg(12, 12, `<circle cx="6" cy="6" r="5" fill="${bg}" stroke="${bd}" stroke-width="${sw}"/>`) };
+  }
+  // zoom minimo para exibir cada tipo (evita poluir o mapa com milhares de simbolos)
+  function zMin(s) {
+    if (s.tip === '32' || s.tip === '29' || s.tip === '30' || s.tip === '53') return 0;
+    if (s.tip === '33' || s.tip === '34') return 15;
+    if (s.tipo === 'fusivel') return 16;
+    return 14;
+  }
   function descSw(s) {
     return `${s.nome} ${s.id}<br>${s.estado ? 'fechada' : 'aberta'} (normal: ${s.fechada0 ? 'fechada' : 'aberta'})`
       + `<br>alim. ${s.f} | fases ${s.fases}${s.elo && s.elo !== '0' ? ' | elo ' + s.elo : ''} | ${s.inom} A${s.tele ? ' | telecomandada' : ''}`
       + `<br>BDGD TIP_UNID ${s.tip}<br><i>clique para ${s.estado ? 'abrir' : 'fechar'}</i>`;
   }
-  R.switches.forEach((s, i) => {
-    s.fechada0 = s.fechada;
-    const ll = [s.p[1], s.p[0]];
-    let m;
-    if (s.tipo === 'religador' || s.tipo === 'disjuntor') {
-      m = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="ic-r f">[ R ]</div>', iconSize: [34, 16], iconAnchor: [17, 8] }), zIndexOffset: 500 });
-      grpFixo.addLayer(m);
-    } else {
-      m = L.circleMarker(ll, { renderer: canvas, radius: s.tipo === 'fusivel' ? 3.5 : 5, weight: 2, color: '#222', fillColor: '#222', fillOpacity: 1 });
-      (s.tipo === 'fusivel' ? grpFino : grpMedio).addLayer(m);
-    }
-    m.bindTooltip(() => descSw(s), { sticky: true });
-    m.on('click', () => { s.estado = !s.estado; atualizar(); });
-    swMark.push(m);
-  });
+  const grpSw = L.layerGroup().addTo(map);
+  function renderSw() {
+    grpSw.clearLayers();
+    const z = map.getZoom(), b = map.getBounds().pad(0.1);
+    R.switches.forEach(s => {
+      if (z < zMin(s)) return;
+      const ll = L.latLng(s.p[1], s.p[0]);
+      if (!b.contains(ll)) return;
+      const y = simbolo(s, s.estado);
+      const m = L.marker(ll, { icon: L.divIcon({ className: '', html: y.html, iconSize: [y.w, y.h], iconAnchor: [y.w / 2, y.h / 2] }), zIndexOffset: zMin(s) === 0 ? 500 : 0 });
+      m.bindTooltip(() => descSw(s), { sticky: true });
+      m.on('click', () => { s.estado = !s.estado; atualizar(); });
+      grpSw.addLayer(m);
+    });
+  }
 
   // transformadores, reguladores, capacitores
   const grpTfPonto = L.layerGroup(), grpTfIcone = L.layerGroup();
@@ -85,7 +112,7 @@
     .bindTooltip(`Regulador de tensao ${r.id} (${r.fases})<br>alim. ${r.f}`).addTo(grpEq));
   R.caps.forEach(r => L.marker([r.p[1], r.p[0]], { icon: L.divIcon({ className: '', html: '<div class="ic-eq">CB</div>', iconSize: [22, 14], iconAnchor: [11, 7] }) })
     .bindTooltip(`Banco de capacitores ${r.id}<br>${r.kvar} kvar | alim. ${r.f}`).addTo(grpEq));
-  grpFixo.addTo(map); grpEq.addTo(map);
+  grpEq.addTo(map);
 
   let own = null;
   function pintar() {
@@ -96,24 +123,13 @@
       if (o >= 0) p.setStyle({ color: FE[o].cor, weight: 4, opacity: 0.95 });
       else p.setStyle({ color: CINZA, weight: 1.5, opacity: 0.8 });
     });
-    R.switches.forEach((s, i) => {
-      const m = swMark[i];
-      if (m.setStyle) {
-        m.setStyle(s.estado ? { fillColor: '#222', color: '#222' } : { fillColor: '#fff', color: '#d00', radius: 6 });
-        m.setRadius(s.estado ? (s.tipo === 'fusivel' ? 3.5 : 5) : 6);
-      } else {
-        const el = m.getElement && m.getElement();
-        const d = el && el.firstChild; if (d) d.className = 'ic-r ' + (s.estado ? 'f' : 'a');
-        m.setIcon(L.divIcon({ className: '', html: `<div class="ic-r ${s.estado ? 'f' : 'a'}">[ R ]</div>`, iconSize: [34, 16], iconAnchor: [17, 8] }));
-      }
-    });
     R.trafos.forEach((t, i) => {
       tfPonto[i].setStyle({ fillColor: own[t.n] >= 0 ? '#fff' : '#bbb', color: own[t.n] >= 0 ? FE[own[t.n]].cor : '#999' });
     });
   }
 
   function atualizar() {
-    own = energizar(); pintar(); resumo(); atualizarIcones();
+    own = energizar(); pintar(); resumo(); renderSw(); atualizarIcones();
   }
 
   function resumo() {
@@ -143,9 +159,8 @@
   function zoomCamadas() {
     const z = map.getZoom();
     const set = (g, on) => { if (on && !map.hasLayer(g)) map.addLayer(g); if (!on && map.hasLayer(g)) map.removeLayer(g); };
-    set(grpMedio, z >= 14); set(grpFino, z >= 16);
     set(grpTfPonto, z >= 15 && z < 17); set(grpTfIcone, z >= 17);
-    atualizarIcones();
+    renderSw(); atualizarIcones();
   }
   map.on('zoomend moveend', zoomCamadas);
 
@@ -185,6 +200,40 @@
     window._na = grupos; window.rede = { R, atualizar: () => atualizar() };
   })();
   document.getElementById('fonte').textContent = 'Fonte: BDGD CEMIG-D 2025-12-31 (ANEEL). Tipos conforme o Manual de Instrucoes da BDGD.';
+
+  // legenda de simbolos de chave (gerada com os mesmos desenhos do mapa)
+  (function () {
+    const tipos = {};
+    R.switches.forEach(s => { (tipos[s.tip] = tipos[s.tip] || { s, n: 0 }).n++; });
+    const el = document.getElementById('leg-chaves');
+    Object.keys(tipos).sort((a, b) => a - b).forEach(t => {
+      const { s, n } = tipos[t];
+      const d = document.createElement('div'); d.className = 'leg-sw';
+      d.innerHTML = `<span class="leg-ic">${simbolo(s, true).html}</span><span class="leg-ic">${simbolo(s, false).html}</span><span>${s.nome} <small>(${n})</small></span>`;
+      el.appendChild(d);
+    });
+  })();
+
+  // locais: subestacoes (BDGD) e pontos de interesse (OpenStreetMap)
+  map.createPane('lugares'); map.getPane('lugares').style.zIndex = 350;
+  const ESTILO = {
+    subestacao: { color: '#b8860b', fillColor: '#ffd54a' }, instituicao: { color: '#1565c0', fillColor: '#64b5f6' },
+    comercio: { color: '#6a1b9a', fillColor: '#ce93d8' }, industria: { color: '#455a64', fillColor: '#b0bec5' }
+  };
+  const lug = await (await fetch('dados/lugares.json')).json();
+  const grpLug = L.geoJSON(lug, {
+    pane: 'lugares', interactive: false,
+    style: f => Object.assign({ weight: 2, dashArray: '5 3', fillOpacity: 0.3, pane: 'lugares', interactive: false }, ESTILO[f.properties.cat]),
+    onEachFeature: (f, l) => l.bindTooltip(f.properties.nome, { permanent: true, direction: 'center', className: 'rotulo' })
+  }).addTo(map);
+  const ll = document.getElementById('lista-lugares');
+  lug.features.forEach((f, i) => {
+    const d = document.createElement('div'); d.className = 'na';
+    d.innerHTML = `<span class="sw" style="display:inline-block;width:10px;height:10px;border:2px solid ${ESTILO[f.properties.cat].color};background:${ESTILO[f.properties.cat].fillColor};vertical-align:middle"></span> ${f.properties.nome}`;
+    d.onclick = () => map.fitBounds(L.geoJSON(f).getBounds().pad(0.4));
+    ll.appendChild(d);
+  });
+  document.getElementById('c-lugares').onchange = e => { if (e.target.checked) map.addLayer(grpLug); else map.removeLayer(grpLug); };
 
   const todos = L.latLngBounds(NODE.map(n => [n[1], n[0]]));
   map.fitBounds(todos.pad(0.02));
