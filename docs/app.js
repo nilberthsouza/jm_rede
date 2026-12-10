@@ -82,8 +82,12 @@
   function descSw(s) {
     return `${s.nome} ${s.id}<br>${s.estado ? 'fechada' : 'aberta'} (normal: ${s.fechada0 ? 'fechada' : 'aberta'})`
       + `<br>alim. ${s.f} | fases ${s.fases}${s.elo && s.elo !== '0' ? ' | elo ' + s.elo : ''} | ${s.inom} A${s.tele ? ' | telecomandada' : ''}`
-      + `<br>BDGD TIP_UNID ${s.tip}<br><i>clique para ${s.estado ? 'abrir' : 'fechar'}</i>`;
+      + `<br>BDGD TIP_UNID ${s.tip}<br><i>${toque ? 'toque de novo' : 'clique'} para ${s.estado ? 'abrir' : 'fechar'}</i>`;
   }
+  // em telas de toque: 1o toque mostra os dados da chave, 2o toque manobra
+  const toque = window.matchMedia('(pointer: coarse)').matches;
+  let sel = null;
+  map.on('click', () => { if (sel) { sel = null; renderSw(); } });
   const grpSw = L.layerGroup().addTo(map);
   function renderSw() {
     grpSw.clearLayers();
@@ -95,8 +99,12 @@
       const y = simbolo(s, s.estado);
       const m = L.marker(ll, { icon: L.divIcon({ className: '', html: y.html, iconSize: [y.w, y.h], iconAnchor: [y.w / 2, y.h / 2] }), zIndexOffset: s.tip === '32' || s.tip === '29' ? 500 : 0 });
       m.bindTooltip(() => descSw(s), { sticky: true });
-      m.on('click', () => { s.estado = !s.estado; atualizar(); });
+      m.on('click', () => {
+        if (toque && sel !== s) { sel = s; renderSw(); return; }
+        sel = null; s.estado = !s.estado; atualizar();
+      });
       grpSw.addLayer(m);
+      if (sel === s) m.openTooltip();
     });
   }
 
