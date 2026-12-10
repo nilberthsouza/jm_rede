@@ -1,0 +1,27 @@
+html,body{margin:0;height:100%;font:13px/1.4 system-ui,Segoe UI,Arial,sans-serif;color:#222}
+body{display:flex}
+#painel{width:310px;min-width:310px;overflow-y:auto;padding:12px 14px;box-sizing:border-box;border-right:1px solid #ccc;background:#fafafa}
+#mapa{flex:1}
+h1{font-size:16px;margin:0 0 4px}
+h2{font-size:13px;margin:14px 0 6px;border-top:1px solid #ddd;padding-top:8px}
+.sub{color:#666;margin:2px 0 8px;font-size:12px}
+.botoes button{margin-right:6px;padding:4px 8px;cursor:pointer}
+#resumo{margin:8px 0;font-size:12px}
+.alim{display:flex;align-items:center;gap:6px;padding:1px 0}
+.alim .sw{width:22px;height:5px;border-radius:2px;display:inline-block}
+.alim .n{margin-left:auto;color:#888;font-size:11px}
+.legenda div{margin:3px 0}
+.s-r{font:bold 11px monospace;background:#222;color:#fff;padding:1px 3px}
+.s-tf{font:bold 11px monospace;border:1px solid #444;padding:0 3px;background:#fff}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle;box-sizing:border-box}
+.dot.closed{background:#222}
+.dot.open{background:#fff;border:2px solid #d00}
+.na{padding:2px 0;cursor:pointer}
+.na:hover{background:#eee}
+.na small{color:#888}
+.ic-r{font:bold 11px monospace;white-space:nowrap;padding:0 2px;line-height:14px;text-align:center}
+.ic-r.f{background:#222;color:#fff;border:1px solid #fff}
+.ic-r.a{background:#fff;color:#d00;border:2px solid #d00}
+.ic-tf{font:bold 10px monospace;white-space:nowrap;background:rgba(255,255,255,.88);border:1px solid #444;padding:0 2px;line-height:12px;text-align:center}
+.ic-tf.off{color:#888;border-color:#aaa}
+.ic-eq{font:bold 10px monospace;background:#fff;border:1px solid #333;padding:0 2px;line-height:12px;text-align:center}

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alimentadores de Joao Monlevade</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="painel">
+  <h1>Alimentadores de Joao Monlevade</h1>
+  <p class="sub">Rede de media tensao, CEMIG-D (BDGD 2025). Clique numa chave para manobrar.</p>
+  <div class="botoes">
+    <button id="b-normal">Estado normal</button>
+    <button id="b-fechar">Fechar todas</button>
+  </div>
+  <div id="resumo"></div>
+  <h2>Alimentadores</h2>
+  <div id="lista-alim"></div>
+  <h2>Simbolos</h2>
+  <div class="legenda">
+    <div><span class="s-r">[ R ]</span> religador ou disjuntor</div>
+    <div><span class="s-tf">(TF)</span> transformador de distribuicao</div>
+    <div><i class="dot closed"></i> chave fechada &nbsp; <i class="dot open"></i> chave aberta</div>
+    <div>Linha grossa: energizada. Linha cinza fina: sem alimentacao.</div>
+  </div>
+  <h2>Chaves NA que interligam alimentadores</h2>
+  <div id="lista-na"></div>
+  <p class="sub" id="fonte"></p>
+</div>
+<div id="mapa"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

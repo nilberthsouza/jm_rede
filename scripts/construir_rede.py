@@ -1,0 +1,203 @@
+"""Gera docs/dados/rede.json a partir de data/raw (saida de extrair_bdgd.py).
+
+Sem OpenDSS: so equipamentos, localizacao e topologia. A baixa tensao nao
+entra. Postes de passagem (grau 2, sem equipamento) sao fundidos na polilinha;
+so ficam nos de ramificacao, de equipamento, de fronteira entre alimentadores
+ou de origem do alimentador.
+"""
+import collections, json, math, pathlib
+import pandas as pd
+
+RAW = pathlib.Path(__file__).resolve().parent.parent / "data" / "raw"
+OUT = pathlib.Path(__file__).resolve().parent.parent / "docs" / "dados" / "rede.json"
+
+CORES = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4",
+         "#008080", "#9a6324", "#800000", "#808000", "#f032e6"]
+
+# Tipo de equipamento a partir de TIP_UNID (UNSEMT). O dicionario oficial da
+# BDGD nao foi localizado; classificacao inferida dos atributos (elo fusivel,
+# telecomando, tensao) e conferivel no popup de cada chave. Ajuste aqui.
+TIPO_CHAVE = {
+    "22": "fusivel", "27": "fusivel",
+    "19": "faca", "32": "faca",
+    "16": "disjuntor",
+    "29": "religador", "33": "religador", "34": "religador", "36": "religador",
+}
+NOME_TIPO = {"fusivel": "Chave fusivel", "faca": "Chave seccionadora",
+             "disjuntor": "Disjuntor", "religador": "Religador"}
+
+
+def norm(p):
+    return p.upper().replace("#NODE", "NODE#").replace("#SEGM", "SEGM#")
+
+
+def d2(a, b):
+    return math.hypot((a[0] - b[0]) * 105000, (a[1] - b[1]) * 111000)
+
+
+def line_coords(geom):
+    pts = []
+    for part in geom.geoms:
+        pts.extend(part.coords)
+    return [(round(x, 5), round(y, 5)) for x, y in pts]
+
+
+def main():
+    L = pd.read_pickle(RAW / "SSDMT.pkl"); S = pd.read_pickle(RAW / "UNSEMT.pkl")
+    T = pd.read_pickle(RAW / "UNTRMT.pkl"); R = pd.read_pickle(RAW / "UNREMT.pkl")
+    K = pd.read_pickle(RAW / "UNCRMT.pkl"); SUB = pd.read_pickle(RAW / "SUB.pkl")
+    C = pd.read_pickle(RAW / "CTMT.pkl").sort_values("COD_ID").reset_index(drop=True)
+    cor = {f: CORES[i] for i, f in enumerate(C.COD_ID)}
+    sub_xy = {r.COD_ID: (r.geometry.centroid.x, r.geometry.centroid.y) for r in SUB.itertuples()}
+
+    pos = {}                      # no -> (lon, lat)
+    ledges = []                   # (u, v, feeder, coords)
+    for r in L.itertuples():
+        u, v = norm(r.PAC_1), norm(r.PAC_2)
+        c = line_coords(r.geometry)
+        if len(c) < 2 or u == v:
+            continue
+        pos.setdefault(u, c[0]); pos.setdefault(v, c[-1])
+        ledges.append((u, v, r.CTMT, c))
+
+    # chaves: aresta entre dois nos, simbolo no ponto da chave
+    sw = []
+    for r in S.itertuples():
+        u, v = norm(r.PAC_1), norm(r.PAC_2)
+        p = (round(r.geometry.x, 5), round(r.geometry.y, 5))
+        pos.setdefault(u, p); pos.setdefault(v, p)
+        fuse = r.CAP_ELO.strip() not in ("0", "")
+        tipo = TIPO_CHAVE.get(str(r.TIP_UNID), "faca")
+        sw.append(dict(id=str(r.COD_ID), u=u, v=v, p=p, tipo=tipo, tip=str(r.TIP_UNID),
+                       fechada=(r.P_N_OPE == "F"), fases=r.FAS_CON, elo=r.CAP_ELO.strip(),
+                       inom=r.COR_NOM.strip(), tele=int(r.TLCD), feeder=r.CTMT))
+
+    def snap(pt):
+        best, bd = None, 1e9
+        for n, q in pos.items():
+            d = d2(pt, q)
+            if d < bd:
+                best, bd = n, d
+        return best if bd < 25 else None
+
+    # transformadores por no
+    trafos = collections.defaultdict(lambda: dict(n=0, kva=0.0, ids=[], feeder=None))
+    for r in T.itertuples():
+        n = norm(r.PAC_1)
+        if n not in pos:
+            pos[n] = (round(r.geometry.x, 5), round(r.geometry.y, 5))
+        t = trafos[n]; t["n"] += 1; t["kva"] += float(r.POT_NOM or 0)
+        t["ids"].append(str(r.COD_ID)); t["feeder"] = r.CTMT
+    regs = []
+    for r in R.itertuples():
+        p = (round(r.geometry.x, 5), round(r.geometry.y, 5))
+        hub = f"REG#{r.COD_ID}"
+        pos[hub] = p
+        # regulador esta em serie: une todos os nos a ate 5 m (arestas sempre fechadas, invisiveis)
+        for n, q in list(pos.items()):
+            if n != hub and not n.startswith("REG#") and d2(p, q) <= 5:
+                ledges.append((hub, n, r.CTMT, [p, q]))
+        regs.append(dict(id=str(r.COD_ID), n=hub, p=p, fases=r.FAS_CON, feeder=r.CTMT))
+    caps = []
+    for r in K.itertuples():
+        caps.append(dict(id=str(r.COD_ID), n=norm(r.PAC_1), kvar=float(r.POT_NOM or 0), feeder=r.CTMT))
+
+    # origem de cada alimentador: no de linha mais proximo da subestacao
+    src = {}
+    for f, sub in zip(C.COD_ID, C.SUB):
+        nos = {u for u, v, ff, c in ledges if ff == f} | {v for u, v, ff, c in ledges if ff == f}
+        src[f] = min(nos, key=lambda n: d2(pos[n], sub_xy[str(sub)]))
+
+    # grau e fusao de postes de passagem
+    adj = collections.defaultdict(list)
+    for i, (u, v, f, c) in enumerate(ledges):
+        adj[u].append(i); adj[v].append(i)
+    # os nos finais dos reguladores so recebem adj depois de criados; ok
+    equip = set(trafos) | {s["u"] for s in sw} | {s["v"] for s in sw} | set(src.values())
+    equip |= {r["n"] for r in regs if r["n"]} | {k["n"] for k in caps}
+    def keep(n):
+        es = adj[n]
+        if n in equip or len(es) != 2:
+            return True
+        return ledges[es[0]][2] != ledges[es[1]][2]
+    used = set(); links = []
+    for i0 in range(len(ledges)):
+        if i0 in used:
+            continue
+        # estende nos dois sentidos ate achar no mantido
+        u0, v0, f, c0 = ledges[i0]
+        used.add(i0)
+        chain = list(c0); a, b = u0, v0
+        def extend(end, chain, forward):
+            while not keep(end):
+                nxt = [e for e in adj[end] if e not in used]
+                if not nxt:
+                    break
+                e = nxt[0]; used.add(e)
+                u, v, _, c = ledges[e]
+                seg = list(c) if u == end else list(reversed(c))
+                end2 = v if u == end else u
+                if forward:
+                    chain.extend(seg[1:])
+                else:
+                    chain[:0] = list(reversed(seg))[:-1]
+                end = end2
+            return end
+        b = extend(b, chain, True)
+        a = extend(a, chain, False)
+        links.append((a, b, f, chain))
+
+    # indices de nos finais
+    idx = {}
+    def ix(n):
+        if n not in idx:
+            idx[n] = len(idx)
+        return idx[n]
+    out_links = []
+    for a, b, f, ch in links:
+        l = dict(u=ix(a), v=ix(b), f=f, c=[[x, y] for x, y in ch])
+        if a.startswith("REG#") or b.startswith("REG#"):
+            l["h"] = 1   # ligacao do regulador, nao desenhar
+        out_links.append(l)
+    out_sw = []
+    for s in sw:
+        out_sw.append(dict(id=s["id"], u=ix(s["u"]), v=ix(s["v"]), p=list(s["p"]), tipo=s["tipo"],
+                           tip=s["tip"], fechada=s["fechada"], fases=s["fases"], elo=s["elo"],
+                           inom=s["inom"], tele=s["tele"], f=s["feeder"]))
+    out_tf = [dict(n=ix(n), p=list(pos[n]), q=t["n"], kva=round(t["kva"], 1), f=t["feeder"], ids=t["ids"])
+              for n, t in trafos.items()]
+    out_rg = [dict(id=r["id"], n=ix(r["n"]) if r["n"] else None, p=list(r["p"]), fases=r["fases"], f=r["feeder"]) for r in regs]
+    out_cp = [dict(id=k["id"], n=ix(k["n"]), p=list(pos[k["n"]]), kvar=k["kvar"], f=k["feeder"]) for k in caps if k["n"] in pos]
+    nodes = [None] * len(idx)
+    for n, i in idx.items():
+        nodes[i] = list(pos[n])
+    data = dict(
+        feeders=[dict(id=f, nome=n, cor=cor[f], src=ix(src[f]), sub=str(s)) for f, n, s in zip(C.COD_ID, C.NOME, C.SUB)],
+        nodes=nodes, links=out_links, switches=out_sw, trafos=out_tf, regs=out_rg, caps=out_cp,
+        tipos=NOME_TIPO)
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    print("linhas brutas", len(ledges), "-> trechos", len(out_links), "nos", len(nodes),
+          "chaves", len(out_sw), "trafos(nos)", len(out_tf), "reg", len(out_rg), "cap", len(out_cp),
+          "KB", OUT.stat().st_size // 1024)
+
+    # diagnostico de conectividade a partir das origens (chaves como no estado normal)
+    g = collections.defaultdict(list)
+    for l in out_links:
+        g[l["u"]].append((l["v"], l)); g[l["v"]].append((l["u"], l))
+    for s in out_sw:
+        if s["fechada"]:
+            g[s["u"]].append((s["v"], None)); g[s["v"]].append((s["u"], None))
+    for fd in data["feeders"]:
+        seen = {fd["src"]}; q = [fd["src"]]
+        while q:
+            n = q.pop()
+            for m, _ in g[n]:
+                if m not in seen:
+                    seen.add(m); q.append(m)
+        tot = sum(len(l["c"]) for l in out_links if l["f"] == fd["id"])
+        got = sum(len(l["c"]) for l in out_links if l["f"] == fd["id"] and l["u"] in seen)
+        print(fd["id"], f"energizado {100*got/tot:.1f}% dos vertices")
+
+
+main()
