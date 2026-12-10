@@ -17,19 +17,27 @@
   R.links.forEach((l, i) => { adj[l.u].push([l.v, -1]); adj[l.v].push([l.u, -1]); });
   R.switches.forEach((s, i) => { adj[s.u].push([s.v, i]); adj[s.v].push([s.u, i]); s.estado = s.fechada; });
 
-  function energizar() {
+  const ehBarra = new Uint8Array(NODE.length); R.bus.forEach(n => ehBarra[n] = 1);
+  function bfs(fontes, bloqueiaBarra, vivo) {
     const own = new Int16Array(NODE.length).fill(-1);
     const q = [];
-    FE.forEach((f, i) => { if (own[f.src] < 0) { own[f.src] = i; q.push(f.src); } });
+    fontes.forEach(([n, id]) => { if (own[n] < 0) { own[n] = id; q.push(n); } });
     for (let h = 0; h < q.length; h++) {
       const n = q[h];
       for (const [m, si] of adj[n]) {
         if (own[m] >= 0) continue;
         if (si >= 0 && !R.switches[si].estado) continue;
+        if (bloqueiaBarra && ehBarra[m]) continue;
+        if (vivo && vivo[m] < 0) continue;
         own[m] = own[n]; q.push(m);
       }
     }
     return own;
+  }
+  // 1) o que recebe tensao da barra da SE; 2) de qual alimentador (origem) cada no depende
+  function energizar() {
+    const vivo = bfs(R.seeds.map(n => [n, 0]), false, null);
+    return bfs(FE.map((f, i) => [f.src, i]).filter(([n]) => vivo[n] >= 0), true, vivo);
   }
 
   // trechos
@@ -174,7 +182,7 @@
         el.appendChild(d);
       });
     });
-    window._na = grupos;
+    window._na = grupos; window.rede = { R, atualizar: () => atualizar() };
   })();
   document.getElementById('fonte').textContent = 'Fonte: BDGD CEMIG-D 2025-12-31 (ANEEL). Tipo de chave inferido dos atributos.';
 

@@ -89,13 +89,18 @@ def main():
         t = trafos[n]; t["n"] += 1; t["kva"] += float(r.POT_NOM or 0)
         t["ids"].append(str(r.COD_ID)); t["feeder"] = r.CTMT
     regs = []
+    feeder_nodes = collections.defaultdict(set)
+    for u, v, ff, c in ledges:
+        feeder_nodes[ff].update((u, v))
     for r in R.itertuples():
         p = (round(r.geometry.x, 5), round(r.geometry.y, 5))
         hub = f"REG#{r.COD_ID}"
         pos[hub] = p
         # regulador esta em serie: une todos os nos a ate 5 m (arestas sempre fechadas, invisiveis)
-        for n, q in list(pos.items()):
-            if n != hub and not n.startswith("REG#") and d2(p, q) <= 5:
+        # (so nos de linha do proprio alimentador, para nao curto-circuitar a barra da SE)
+        for n in feeder_nodes[r.CTMT]:
+            q = pos[n]
+            if d2(p, q) <= 5:
                 ledges.append((hub, n, r.CTMT, [p, q]))
         regs.append(dict(id=str(r.COD_ID), n=hub, p=p, fases=r.FAS_CON, feeder=r.CTMT))
     caps = []
@@ -108,12 +113,26 @@ def main():
         nos = {u for u, v, ff, c in ledges if ff == f} | {v for u, v, ff, c in ledges if ff == f}
         src[f] = min(nos, key=lambda n: d2(pos[n], sub_xy[str(sub)]))
 
+    # barra da subestacao: nos so de chave (sem linha) a ate 20 m do centroide da SE
+    line_nodes = {n for u, v, ff, c in ledges for n in (u, v)}
+    bus = {}
+    for sub, xy in sub_xy.items():
+        for sx in sw:
+            for n in (sx["u"], sx["v"]):
+                if n not in line_nodes and d2(pos[n], xy) <= 20:
+                    bus[n] = sub
+    sw_nodes = {n for sx in sw for n in (sx["u"], sx["v"])}
+    seeds = set(bus)
+    for f in src:
+        if src[f] not in sw_nodes:
+            seeds.add(src[f])
+
     # grau e fusao de postes de passagem
     adj = collections.defaultdict(list)
     for i, (u, v, f, c) in enumerate(ledges):
         adj[u].append(i); adj[v].append(i)
     # os nos finais dos reguladores so recebem adj depois de criados; ok
-    equip = set(trafos) | {s["u"] for s in sw} | {s["v"] for s in sw} | set(src.values())
+    equip = set(bus) | set(trafos) | {s["u"] for s in sw} | {s["v"] for s in sw} | set(src.values())
     equip |= {r["n"] for r in regs if r["n"]} | {k["n"] for k in caps}
     def keep(n):
         es = adj[n]
@@ -174,30 +193,30 @@ def main():
     data = dict(
         feeders=[dict(id=f, nome=n, cor=cor[f], src=ix(src[f]), sub=str(s)) for f, n, s in zip(C.COD_ID, C.NOME, C.SUB)],
         nodes=nodes, links=out_links, switches=out_sw, trafos=out_tf, regs=out_rg, caps=out_cp,
-        tipos=NOME_TIPO)
+        tipos=NOME_TIPO, bus=[ix(n) for n in bus], seeds=[ix(n) for n in seeds])
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
     print("linhas brutas", len(ledges), "-> trechos", len(out_links), "nos", len(nodes),
           "chaves", len(out_sw), "trafos(nos)", len(out_tf), "reg", len(out_rg), "cap", len(out_cp),
           "KB", OUT.stat().st_size // 1024)
 
-    # diagnostico de conectividade a partir das origens (chaves como no estado normal)
+    # diagnostico: energizacao a partir das sementes, estado normal
     g = collections.defaultdict(list)
     for l in out_links:
-        g[l["u"]].append((l["v"], l)); g[l["v"]].append((l["u"], l))
-    for s in out_sw:
-        if s["fechada"]:
-            g[s["u"]].append((s["v"], None)); g[s["v"]].append((s["u"], None))
+        g[l["u"]].append(l["v"]); g[l["v"]].append(l["u"])
+    for sx in out_sw:
+        if sx["fechada"]:
+            g[sx["u"]].append(sx["v"]); g[sx["v"]].append(sx["u"])
+    alive = set(data["seeds"]); q = list(alive)
+    while q:
+        n = q.pop()
+        for m in g[n]:
+            if m not in alive:
+                alive.add(m); q.append(m)
     for fd in data["feeders"]:
-        seen = {fd["src"]}; q = [fd["src"]]
-        while q:
-            n = q.pop()
-            for m, _ in g[n]:
-                if m not in seen:
-                    seen.add(m); q.append(m)
-        tot = sum(len(l["c"]) for l in out_links if l["f"] == fd["id"])
-        got = sum(len(l["c"]) for l in out_links if l["f"] == fd["id"] and l["u"] in seen)
-        print(fd["id"], f"energizado {100*got/tot:.1f}% dos vertices")
+        ls = [l for l in out_links if l["f"] == fd["id"] and not l.get("h")]
+        got = sum(1 for l in ls if l["u"] in alive)
+        print(fd["id"], f"energizado {100*got/len(ls):.1f}% dos trechos")
 
 
 main()
