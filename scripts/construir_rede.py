@@ -14,17 +14,27 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / "docs" / "dados" / "rede.
 CORES = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4",
          "#008080", "#9a6324", "#800000", "#808000", "#f032e6"]
 
-# Tipo de equipamento a partir de TIP_UNID (UNSEMT). O dicionario oficial da
-# BDGD nao foi localizado; classificacao inferida dos atributos (elo fusivel,
-# telecomando, tensao) e conferivel no popup de cada chave. Ajuste aqui.
-TIPO_CHAVE = {
-    "22": "fusivel", "27": "fusivel",
-    "19": "faca", "32": "faca",
-    "16": "disjuntor",
-    "29": "religador", "33": "religador", "34": "religador", "36": "religador",
+# TIP_UNID das unidades seccionadoras (UNSEMT): nomes do Manual de Instrucoes
+# da BDGD (Anexo II, ANEEL, vigencia 01/12/2021). Codigos nao listados caem em "faca".
+NOME_MANUAL = {
+    "15": "Abertura de jumper", "16": "Chave a gas", "17": "Chave a oleo",
+    "18": "Chave de transferencia automatica", "19": "Chave faca",
+    "20": "Chave faca tripolar abertura com carga", "21": "Chave faca unipolar abertura com carga",
+    "22": "Chave fusivel", "23": "Chave fusivel abertura com carga com aterramento",
+    "24": "Chave fusivel abertura sem carga", "25": "Chave fusivel abertura sem carga com aterramento",
+    "26": "Chave fusivel lamina", "27": "Chave fusivel religadora (tres operacoes)",
+    "28": "Chave motorizada", "49": "Chave tipo tandem", "29": "Disjuntor",
+    "30": "Disjuntor de interligacao de barra", "53": "Disjuntor em modulo de manobra SF6",
+    "31": "Lamina desligadora", "32": "Religador", "33": "Seccionadora tripolar de subestacao",
+    "34": "Seccionadora unipolar de subestacao", "47": "Seccionadora com lamina de terra",
+    "48": "Seccionadora em modulo de manobra", "50": "Seccionadora com bobina de reducao de corrente CC",
+    "35": "Seccionalizador", "36": "Seccionalizador monofasico", "46": "Fusivel",
 }
-NOME_TIPO = {"fusivel": "Chave fusivel", "faca": "Chave seccionadora",
-             "disjuntor": "Disjuntor", "religador": "Religador"}
+# Familia de simbolo: religador e disjuntor usam [ R ]; fusiveis sao pontos pequenos.
+FAMILIA = {"32": "religador", "29": "disjuntor", "30": "disjuntor", "53": "disjuntor", "31": "faca"}
+for c in ("22", "23", "24", "25", "26", "27", "46"):
+    FAMILIA[c] = "fusivel"
+NOME_TIPO = {"fusivel": "Fusivel", "faca": "Seccionadora", "disjuntor": "Disjuntor", "religador": "Religador"}
 
 
 def norm(p):
@@ -67,8 +77,8 @@ def main():
         p = (round(r.geometry.x, 5), round(r.geometry.y, 5))
         pos.setdefault(u, p); pos.setdefault(v, p)
         fuse = r.CAP_ELO.strip() not in ("0", "")
-        tipo = TIPO_CHAVE.get(str(r.TIP_UNID), "faca")
-        sw.append(dict(id=str(r.COD_ID), u=u, v=v, p=p, tipo=tipo, tip=str(r.TIP_UNID),
+        tipo = FAMILIA.get(str(r.TIP_UNID), "faca")
+        sw.append(dict(id=str(r.COD_ID), u=u, v=v, p=p, tipo=tipo, tip=str(r.TIP_UNID), nome=NOME_MANUAL.get(str(r.TIP_UNID), "Unidade seccionadora"),
                        fechada=(r.P_N_OPE == "F"), fases=r.FAS_CON, elo=r.CAP_ELO.strip(),
                        inom=r.COR_NOM.strip(), tele=int(r.TLCD), feeder=r.CTMT))
 
@@ -181,7 +191,7 @@ def main():
     out_sw = []
     for s in sw:
         out_sw.append(dict(id=s["id"], u=ix(s["u"]), v=ix(s["v"]), p=list(s["p"]), tipo=s["tipo"],
-                           tip=s["tip"], fechada=s["fechada"], fases=s["fases"], elo=s["elo"],
+                           tip=s["tip"], nome=s["nome"], fechada=s["fechada"], fases=s["fases"], elo=s["elo"],
                            inom=s["inom"], tele=s["tele"], f=s["feeder"]))
     out_tf = [dict(n=ix(n), p=list(pos[n]), q=t["n"], kva=round(t["kva"], 1), f=t["feeder"], ids=t["ids"])
               for n, t in trafos.items()]

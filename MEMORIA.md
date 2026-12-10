@@ -34,5 +34,5 @@ Ver historico do git. Atualize esta secao ao fim de cada etapa.
 - Descoberta: regulador na SE ligava nos de varios alimentadores se o raio nao
   fosse restrito aos nos do proprio alimentador (corrigido).
 - Pendente: publicar no GitHub (repo + Pages /docs) - precisa confirmacao do usuario;
-  conferir tipos de chave (TIP_UNID) com o dicionario ANEEL.
+  (resolvido) tipos de chave agora vem do Manual da BDGD: 32 religador, 29 disjuntor, 33/34 seccionadora de SE, 22 fusivel, 19 faca, 16 chave a gas, 36 seccionalizador monofasico.
 - Publicado: https://github.com/nilberthsouza/jm_rede ; Pages https://nilberthsouza.github.io/jm_rede/ (main, /docs)

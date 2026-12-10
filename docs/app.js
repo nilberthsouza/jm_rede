@@ -53,9 +53,9 @@
   const grpFino = L.layerGroup(), grpMedio = L.layerGroup(), grpFixo = L.layerGroup();
   const swMark = [];
   function descSw(s) {
-    return `${R.tipos[s.tipo]} ${s.id}<br>${s.estado ? 'fechada' : 'aberta'} (normal: ${s.fechada0 ? 'fechada' : 'aberta'})`
+    return `${s.nome} ${s.id}<br>${s.estado ? 'fechada' : 'aberta'} (normal: ${s.fechada0 ? 'fechada' : 'aberta'})`
       + `<br>alim. ${s.f} | fases ${s.fases}${s.elo && s.elo !== '0' ? ' | elo ' + s.elo : ''} | ${s.inom} A${s.tele ? ' | telecomandada' : ''}`
-      + `<br>codigo BDGD TIP_UNID ${s.tip}<br><i>clique para ${s.estado ? 'abrir' : 'fechar'}</i>`;
+      + `<br>BDGD TIP_UNID ${s.tip}<br><i>clique para ${s.estado ? 'abrir' : 'fechar'}</i>`;
   }
   R.switches.forEach((s, i) => {
     s.fechada0 = s.fechada;
@@ -177,14 +177,14 @@
     ks.forEach(k => {
       grupos[k].forEach(s => {
         const d = document.createElement('div'); d.className = 'na';
-        d.innerHTML = `${k} <small>${R.tipos[s.tipo]} ${s.id}</small>`;
+        d.innerHTML = `${k} <small>${s.nome} ${s.id}</small>`;
         d.onclick = () => map.setView([s.p[1], s.p[0]], 18);
         el.appendChild(d);
       });
     });
     window._na = grupos; window.rede = { R, atualizar: () => atualizar() };
   })();
-  document.getElementById('fonte').textContent = 'Fonte: BDGD CEMIG-D 2025-12-31 (ANEEL). Tipo de chave inferido dos atributos.';
+  document.getElementById('fonte').textContent = 'Fonte: BDGD CEMIG-D 2025-12-31 (ANEEL). Tipos conforme o Manual de Instrucoes da BDGD.';
 
   const todos = L.latLngBounds(NODE.map(n => [n[1], n[0]]));
   map.fitBounds(todos.pad(0.02));

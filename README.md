@@ -24,8 +24,6 @@ Dependencias: pandas, pyogrio, geopandas. Para o GitHub Pages, publique a pasta
 `docs` da branch `main`.
 
 ## Limitacoes
-- O dicionario oficial de TIP_UNID nao foi localizado; o tipo de chave (religador,
-  seccionadora, fusivel, disjuntor) e inferido (tabela em `construir_rede.py`).
-  O popup mostra o codigo BDGD para conferencia.
+- Tipos de chave (TIP_UNID) seguem o Manual de Instrucoes da BDGD (Anexo II); o popup mostra nome e codigo.
 - A origem de cada alimentador (barra da SE e disjuntor) e inferida por posicao.
 - Reguladores sao ligados aos nos de linha a ate 5 m (a BDGD nao traz o no).
