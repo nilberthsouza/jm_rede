@@ -1,0 +1,27 @@
+# Memoria do projeto (leia primeiro ao retomar)
+
+Mapa estatico dos alimentadores de Joao Monlevade-MG (CEMIG-D), para GitHub Pages.
+
+## Decisoes do usuario
+- Sem OpenDSS e sem convergencia: so equipamentos, localizacao e topologia.
+- Sem baixa tensao no mapa; cargas nao sao modeladas.
+- Postes de passagem nao aparecem: so postes com ramificacao ou equipamento
+  (religador, trafo, chave, regulador, capacitor).
+- Cada alimentador tem uma cor; zoom livre.
+- Toda chave (aberta ou fechada) e manobravel no mapa.
+- Simbolo do religador: [ R ]. Simbolo do trafo: (TF).
+- Chave fechada: a linha a montante e a jusante fica em negrito.
+- Chave aberta: montante em negrito, jusante em cinza.
+- Sem Claude como autor/coautor nos commits. Versionar com git a cada passo.
+
+## Alimentadores
+JMLT306 307 308 309 310 311 314 315 316 e NERU12.
+Fonte: BDGD CEMIG-D 2025-12-31 em D:\BDGD (fora do repo, nao versionada).
+
+## Estrutura
+- scripts/extrair_bdgd.py: le a BDGD filtrada por CTMT -> data/raw (ignorado)
+- scripts/construir_rede.py: simplifica o grafo e gera docs/dados/rede.json
+- docs/: site estatico (GitHub Pages serve a pasta docs)
+
+## Estado
+Ver historico do git. Atualize esta secao ao fim de cada etapa.
