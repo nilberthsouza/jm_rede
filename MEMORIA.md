@@ -36,3 +36,13 @@ Ver historico do git. Atualize esta secao ao fim de cada etapa.
 - Pendente: publicar no GitHub (repo + Pages /docs) - precisa confirmacao do usuario;
   (resolvido) tipos de chave agora vem do Manual da BDGD: 32 religador, 29 disjuntor, 33/34 seccionadora de SE, 22 fusivel, 19 faca, 16 chave a gas, 36 seccionalizador monofasico.
 - Publicado: https://github.com/nilberthsouza/jm_rede ; Pages https://nilberthsouza.github.io/jm_rede/ (main, /docs)
+
+## Estado (2026-12-10, 2)
+- Simbolo proprio por TIP_UNID (SVG em app.js, funcao simbolo): R, D, fusivel, fusivel religadora FR,
+  faca, chave a gas G, seccionadora SE 3/1, seccionalizador S. Legenda gerada no painel.
+- Locais: docs/dados/lugares.json via scripts/construir_lugares.py. SEs vem da BDGD (camada SUB:
+  JM3 1726793, JM4 1574592651, Nova Era 1); UFOP-ICEA, GRAAL (Graal Cinco Estrelas, BR-381),
+  Hiper Comercial, UEMG, ArcelorMittal vem do OSM (Nominatim, guardado em data/osm/).
+- Pendentes: PCH Rio Piracicaba (nao achada no OSM nem na BDGD; precisa de coordenadas/nome do usuario);
+  SE Joao Monlevade 2 nao existe na camada SUB da BDGD (so JM 3, 4 e 5).
+- Overpass API bloqueia este IP; usar Nominatim com 1 req/s.
