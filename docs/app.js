@@ -246,8 +246,12 @@
 
   // painel recolhivel em telas estreitas
   const alterna = aberto => { document.body.classList.toggle('painel-aberto', aberto); setTimeout(() => map.invalidateSize(), 250); };
-  document.getElementById('menu').onclick = () => alterna(true);
-  document.getElementById('fechar-painel').onclick = () => alterna(false);
+  const celular = () => window.innerWidth <= 760;
+  const ocultar = oculto => { document.body.classList.toggle('painel-oculto', oculto); setTimeout(() => map.invalidateSize(), 50); };
+  document.getElementById('menu').onclick = () => {
+    if (celular()) alterna(true); else ocultar(document.body.classList.contains('painel-oculto') ? false : true);
+  };
+  document.getElementById('fechar-painel').onclick = () => { if (celular()) alterna(false); else ocultar(true); };
   // em tela estreita, escolher um local ou chave da lista fecha o painel para mostrar o mapa
   document.getElementById('painel').addEventListener('click', e => {
     if (window.innerWidth <= 760 && e.target.closest('.na')) alterna(false);

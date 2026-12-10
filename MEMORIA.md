@@ -48,3 +48,4 @@ Ver historico do git. Atualize esta secao ao fim de cada etapa.
 - Overpass API bloqueia este IP; usar Nominatim com 1 req/s.
 - Layout responsivo (<=760px): painel vira gaveta com botao Painel; religadores a partir do zoom 14; rotulos de locais so a partir do zoom 14.
 - Telas de toque (pointer: coarse): 1o toque na chave mostra dados, 2o toque manobra; tocar no mapa limpa a selecao. Desktop continua com clique unico.
+- Botao Painel mostra/oculta a barra lateral no desktop (classe painel-oculto) e abre a gaveta no celular. Sempre commitar e dar push ao fim de cada ajuste.
