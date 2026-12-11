@@ -49,3 +49,12 @@ Ver historico do git. Atualize esta secao ao fim de cada etapa.
 - Layout responsivo (<=760px): painel vira gaveta com botao Painel; religadores a partir do zoom 14; rotulos de locais so a partir do zoom 14.
 - Telas de toque (pointer: coarse): 1o toque na chave mostra dados, 2o toque manobra; tocar no mapa limpa a selecao. Desktop continua com clique unico.
 - Botao Painel mostra/oculta a barra lateral no desktop (classe painel-oculto) e abre a gaveta no celular. Sempre commitar e dar push ao fim de cada ajuste.
+
+## Estado (2026-12-10, 3)
+- Escopo ampliado para 22 alimentadores (JM, Santa Barbara, Barao de Cocais) em scripts/alimentadores.json;
+  6 SEs; painel agrupado por SE com marcar/desmarcar todos.
+- BCSQ/UHPT: barra da SE detectada tambem por poligono da SUB; 3 bolsoes (BCSQ417, UHPT14, UHPT15)
+  recebem 'ext' (alimentacao externa assumida) em rede.json.
+- Novos locais: Gongo Soco, Gerdau (OSM), PCH Peti (poligono da SUB Usina Peti).
+- README com prints em img/ (gerados com Edge headless: --screenshot, perfil separado por captura, aguardar o arquivo).
+- Extracao da BDGD: busca por municipio leva ~10 min (UCBT_tab 10M linhas); extrair_bdgd.py ~2 min.

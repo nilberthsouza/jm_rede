@@ -13,7 +13,10 @@ def arred(c):
     return [arred(x) for x in c] if isinstance(c[0], (list, tuple)) else [round(c[0], 5), round(c[1], 5)]
 
 def nome_se(n):
-    return "SE " + n.title().replace("Joao", "João").replace("Barao", "Barão")
+    n = n.title()
+    for a, b in (("Joao", "João"), ("Barao", "Barão"), ("Caete", "Caeté"), (" De ", " de "), (" Do ", " do ")):
+        n = n.replace(a, b)
+    return "SE " + n
 
 sub = pd.concat([pd.read_pickle(RAW / "SUB_lugares.pkl"), pd.read_pickle(RAW / "SUB_todas.pkl")]).drop_duplicates("COD_ID")
 usadas = set(pd.read_pickle(RAW / "CTMT.pkl")["SUB"].astype(str))

@@ -186,7 +186,7 @@
   // alimentadores agrupados por subestacao
   const grupos = new Map();
   FE.forEach((f, i) => { const k = f.subNome || f.sub; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(i); });
-  grupos.forEach((idx, nome) => {
+  [...grupos.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt')).forEach(([nome, idx]) => {
     const g = document.createElement('div'); g.className = 'grupo';
     const cab = document.createElement('label'); cab.className = 'cab';
     cab.innerHTML = `<input type="checkbox" checked><span>SE ${nome}</span><span class="n">${idx.length} alim.</span>`;

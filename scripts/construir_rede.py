@@ -38,6 +38,13 @@ for c in ("22", "23", "24", "25", "26", "27", "46"):
 NOME_TIPO = {"fusivel": "Fusivel", "faca": "Seccionadora", "disjuntor": "Disjuntor", "religador": "Religador"}
 
 
+def bonito(n):
+    n = n.title()
+    for a, b in (("Joao", "João"), ("Barao", "Barão"), ("Caete", "Caeté"), (" De ", " de "), (" Do ", " do ")):
+        n = n.replace(a, b)
+    return n
+
+
 def norm(p):
     return p.upper().replace("#NODE", "NODE#").replace("#SEGM", "SEGM#")
 
@@ -60,7 +67,7 @@ def main():
     C = pd.read_pickle(RAW / "CTMT.pkl").sort_values(["SUB", "COD_ID"]).reset_index(drop=True)
     cor = {f: CORES[i] for i, f in enumerate(C.COD_ID)}
     sub_xy = {str(r.COD_ID): (r.geometry.centroid.x, r.geometry.centroid.y) for r in SUB.itertuples()}
-    sub_nome = {str(r.COD_ID): r.NOME.title() for r in SUB.itertuples()}
+    sub_nome = {str(r.COD_ID): bonito(r.NOME) for r in SUB.itertuples()}
 
     pos = {}                      # no -> (lon, lat)
     ledges = []                   # (u, v, feeder, coords)
