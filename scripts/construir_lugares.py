@@ -5,20 +5,27 @@ import pandas as pd
 from shapely.geometry import mapping
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SUBS = {"1726793": "Joao Monlevade 3", "1574592651": "Joao Monlevade 4", "1726809": "Nova Era 1"}
-ACENTO = {"Joao Monlevade 3": "João Monlevade 3", "Joao Monlevade 4": "João Monlevade 4"}
+RAW = ROOT / "data" / "raw"
+# subestacoes pedidas explicitamente mesmo sem alimentador no mapa; Peti e a propria usina (PCH)
+ESPECIAIS = {"1574592651": ("SE João Monlevade 4", "subestacao"), "1726869": ("PCH Peti", "usina")}
 
 def arred(c):
     return [arred(x) for x in c] if isinstance(c[0], (list, tuple)) else [round(c[0], 5), round(c[1], 5)]
 
+def nome_se(n):
+    return "SE " + n.title().replace("Joao", "João").replace("Barao", "Barão")
+
+sub = pd.concat([pd.read_pickle(RAW / "SUB_lugares.pkl"), pd.read_pickle(RAW / "SUB_todas.pkl")]).drop_duplicates("COD_ID")
+usadas = set(pd.read_pickle(RAW / "CTMT.pkl")["SUB"].astype(str))
 feats = []
-sub = pd.read_pickle(ROOT / "data" / "raw" / "SUB_todas.pkl")
 for r in sub.itertuples():
-    if str(r.COD_ID) in SUBS:
-        nome = SUBS[str(r.COD_ID)]
-        g = mapping(r.geometry.simplify(0.00001))
-        feats.append(dict(type="Feature", properties=dict(nome="SE " + ACENTO.get(nome, nome), cat="subestacao", fonte="BDGD SUB " + str(r.COD_ID)),
-                          geometry=dict(type=g["type"], coordinates=arred(list(g["coordinates"])))))
+    cod = str(r.COD_ID)
+    if cod in ESPECIAIS: nome, cat = ESPECIAIS[cod]
+    elif cod in usadas: nome, cat = nome_se(r.NOME), "subestacao"
+    else: continue
+    g = mapping(r.geometry.simplify(0.00001))
+    feats.append(dict(type="Feature", properties=dict(nome=nome, cat=cat, fonte="BDGD SUB " + cod),
+                      geometry=dict(type=g["type"], coordinates=arred(list(g["coordinates"])))))
 for o in json.load(open(ROOT / "data" / "osm" / "lugares_osm.json", encoding="utf-8")):
     g = o["geometry"]
     feats.append(dict(type="Feature", properties=dict(nome=o["nome"], cat=o["cat"], fonte="OpenStreetMap " + o["osm"]),

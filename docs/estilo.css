@@ -47,3 +47,7 @@ body.painel-oculto #menu{left:54px}
   .leaflet-control-layers{margin-top:10px}
 }
 .z-baixo .rotulo{display:none}
+.grupo{margin:6px 0 8px}
+.cab{display:flex;align-items:center;gap:6px;font-weight:600;padding:2px 0;border-bottom:1px solid #e3e3e3}
+.cab .n{margin-left:auto;color:#888;font-weight:400;font-size:11px}
+.grupo .alim{padding-left:14px}

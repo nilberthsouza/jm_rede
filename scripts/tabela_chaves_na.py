@@ -20,7 +20,8 @@ def bfs(src, skip_bus, alive=None):
             own[m] = own[n]; q.append(m)
     return own
 alive = bfs([(n, 0) for n in d["seeds"]], False)
-own = bfs([(f["src"], i) for i, f in enumerate(FE) if f["src"] in alive], True, alive)
+idx = {f["id"]: i for i, f in enumerate(FE)}
+own = bfs([(f["src"], i) for i, f in enumerate(FE) if f["src"] in alive] + [(e["n"], idx[e["f"]]) for e in d.get("ext", [])], True, alive)
 rows = []
 for s in d["switches"]:
     if s["fechada"]: continue

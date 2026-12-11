@@ -11,8 +11,9 @@ import pandas as pd
 RAW = pathlib.Path(__file__).resolve().parent.parent / "data" / "raw"
 OUT = pathlib.Path(__file__).resolve().parent.parent / "docs" / "dados" / "rede.json"
 
-CORES = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4",
-         "#008080", "#9a6324", "#800000", "#808000", "#f032e6"]
+CORES = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#008080", "#9a6324", "#800000",
+         "#808000", "#f032e6", "#1f77b4", "#bcbd22", "#17becf", "#ff7f0e", "#7f7f7f", "#2ca02c",
+         "#d62728", "#9467bd", "#8c564b", "#e377c2", "#000075", "#469990", "#aaffc3", "#fabed4"]
 
 # TIP_UNID das unidades seccionadoras (UNSEMT): nomes do Manual de Instrucoes
 # da BDGD (Anexo II, ANEEL, vigencia 01/12/2021). Codigos nao listados caem em "faca".
@@ -55,10 +56,11 @@ def line_coords(geom):
 def main():
     L = pd.read_pickle(RAW / "SSDMT.pkl"); S = pd.read_pickle(RAW / "UNSEMT.pkl")
     T = pd.read_pickle(RAW / "UNTRMT.pkl"); R = pd.read_pickle(RAW / "UNREMT.pkl")
-    K = pd.read_pickle(RAW / "UNCRMT.pkl"); SUB = pd.read_pickle(RAW / "SUB.pkl")
-    C = pd.read_pickle(RAW / "CTMT.pkl").sort_values("COD_ID").reset_index(drop=True)
+    K = pd.read_pickle(RAW / "UNCRMT.pkl"); SUB = pd.read_pickle(RAW / "SUB_todas.pkl")
+    C = pd.read_pickle(RAW / "CTMT.pkl").sort_values(["SUB", "COD_ID"]).reset_index(drop=True)
     cor = {f: CORES[i] for i, f in enumerate(C.COD_ID)}
-    sub_xy = {r.COD_ID: (r.geometry.centroid.x, r.geometry.centroid.y) for r in SUB.itertuples()}
+    sub_xy = {str(r.COD_ID): (r.geometry.centroid.x, r.geometry.centroid.y) for r in SUB.itertuples()}
+    sub_nome = {str(r.COD_ID): r.NOME.title() for r in SUB.itertuples()}
 
     pos = {}                      # no -> (lon, lat)
     ledges = []                   # (u, v, feeder, coords)
@@ -126,10 +128,15 @@ def main():
     # barra da subestacao: nos so de chave (sem linha) a ate 20 m do centroide da SE
     line_nodes = {n for u, v, ff, c in ledges for n in (u, v)}
     bus = {}
+    # no de chave sem linha que esteja dentro do poligono da SE (com folga de ~15 m) ou a ate 20 m do centroide
+    from shapely.geometry import Point
+    sub_poly = {str(r.COD_ID): r.geometry.buffer(0.00015) for r in SUB.itertuples()}
     for sub, xy in sub_xy.items():
         for sx in sw:
             for n in (sx["u"], sx["v"]):
-                if n not in line_nodes and d2(pos[n], xy) <= 20:
+                if n in line_nodes:
+                    continue
+                if d2(pos[n], xy) <= 20 or sub_poly[sub].contains(Point(pos[n])):
                     bus[n] = sub
     sw_nodes = {n for sx in sw for n in (sx["u"], sx["v"])}
     seeds = set(bus)
@@ -201,7 +208,7 @@ def main():
     for n, i in idx.items():
         nodes[i] = list(pos[n])
     data = dict(
-        feeders=[dict(id=f, nome=n, cor=cor[f], src=ix(src[f]), sub=str(s)) for f, n, s in zip(C.COD_ID, C.NOME, C.SUB)],
+        feeders=[dict(id=f, nome=n, cor=cor[f], src=ix(src[f]), sub=str(s), subNome=sub_nome[str(s)]) for f, n, s in zip(C.COD_ID, C.NOME, C.SUB)],
         nodes=nodes, links=out_links, switches=out_sw, trafos=out_tf, regs=out_rg, caps=out_cp,
         tipos=NOME_TIPO, bus=[ix(n) for n in bus], seeds=[ix(n) for n in seeds])
     OUT.parent.mkdir(parents=True, exist_ok=True)
@@ -210,19 +217,50 @@ def main():
           "chaves", len(out_sw), "trafos(nos)", len(out_tf), "reg", len(out_rg), "cap", len(out_cp),
           "KB", OUT.stat().st_size // 1024)
 
-    # diagnostico: energizacao a partir das sementes, estado normal
+    # alimentacao externa: bolsoes grandes isolados por chave aberta de uma rede viva sao,
+    # no estado normal, alimentados por alimentadores fora do conjunto (interligacao).
     g = collections.defaultdict(list)
     for l in out_links:
         g[l["u"]].append(l["v"]); g[l["v"]].append(l["u"])
     for sx in out_sw:
         if sx["fechada"]:
             g[sx["u"]].append(sx["v"]); g[sx["v"]].append(sx["u"])
-    alive = set(data["seeds"]); q = list(alive)
-    while q:
-        n = q.pop()
-        for m in g[n]:
-            if m not in alive:
-                alive.add(m); q.append(m)
+    def alcance(fontes):
+        vivo = set(fontes); q = list(vivo)
+        while q:
+            n = q.pop()
+            for m in g[n]:
+                if m not in vivo:
+                    vivo.add(m); q.append(m)
+        return vivo
+    alive = alcance(data["seeds"])
+    feeder_of = {}
+    for l in out_links:
+        if not l.get("h"):
+            feeder_of[l["u"]] = l["f"]; feeder_of[l["v"]] = l["f"]
+    mortos = set(range(len(nodes))) - alive
+    ext = []
+    while mortos:
+        n0 = mortos.pop(); comp = {n0}; q = [n0]
+        while q:
+            x = q.pop()
+            for m in g[x]:
+                if m in mortos:
+                    mortos.discard(m); comp.add(m); q.append(m)
+        if len(comp) < 30:
+            continue
+        # no do bolsao ligado, por chave aberta, a rede viva
+        for sx in out_sw:
+            if not sx["fechada"] and ((sx["u"] in comp and sx["v"] in alive) or (sx["v"] in comp and sx["u"] in alive)):
+                no = sx["u"] if sx["u"] in comp else sx["v"]
+                fs = collections.Counter(feeder_of[n] for n in comp if n in feeder_of)
+                ext.append(dict(n=no, f=fs.most_common(1)[0][0], chave=sx["id"], nos=len(comp)))
+                break
+    data["ext"] = ext
+    data["seeds"] = data["seeds"] + [e["n"] for e in ext]
+    OUT.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    print("bolsoes com alimentacao externa assumida:", [(e["f"], e["nos"]) for e in ext])
+    alive = alcance(data["seeds"])
     for fd in data["feeders"]:
         ls = [l for l in out_links if l["f"] == fd["id"] and not l.get("h")]
         got = sum(1 for l in ls if l["u"] in alive)

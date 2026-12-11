@@ -37,7 +37,9 @@
   // 1) o que recebe tensao da barra da SE; 2) de qual alimentador (origem) cada no depende
   function energizar() {
     const vivo = bfs(R.seeds.map(n => [n, 0]), false, null);
-    return bfs(FE.map((f, i) => [f.src, i]).filter(([n]) => vivo[n] >= 0), true, vivo);
+    const fontes = FE.map((f, i) => [f.src, i]).filter(([n]) => vivo[n] >= 0);
+    (R.ext || []).forEach(e => fontes.push([e.n, feIdx[e.f]]));  // interligacao externa assumida no estado normal
+    return bfs(fontes, true, vivo);
   }
 
   // trechos
@@ -175,12 +177,35 @@
 
   // painel
   const la = document.getElementById('lista-alim');
-  FE.forEach((f, i) => {
-    const d = document.createElement('label'); d.className = 'alim';
-    d.innerHTML = `<input type="checkbox" checked><span class="sw" style="background:${f.cor}"></span>${f.nome}<span class="n" id="n-${f.id}"></span>`;
-    d.querySelector('input').onchange = e => { visivel[i] = e.target.checked; pintar(); };
-    la.appendChild(d);
+  const caixas = [], caixasGrupo = [];
+  const sincGrupos = () => caixasGrupo.forEach(g => {
+    const n = g.idx.filter(i => visivel[i]).length;
+    g.cb.checked = n === g.idx.length; g.cb.indeterminate = n > 0 && n < g.idx.length;
   });
+  const setVis = (i, v) => { visivel[i] = v; caixas[i].checked = v; };
+  // alimentadores agrupados por subestacao
+  const grupos = new Map();
+  FE.forEach((f, i) => { const k = f.subNome || f.sub; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(i); });
+  grupos.forEach((idx, nome) => {
+    const g = document.createElement('div'); g.className = 'grupo';
+    const cab = document.createElement('label'); cab.className = 'cab';
+    cab.innerHTML = `<input type="checkbox" checked><span>SE ${nome}</span><span class="n">${idx.length} alim.</span>`;
+    const cb = cab.querySelector('input');
+    cb.onchange = () => { idx.forEach(i => setVis(i, cb.checked)); sincGrupos(); pintar(); };
+    g.appendChild(cab);
+    caixasGrupo.push({ cb, idx });
+    idx.forEach(i => {
+      const f = FE[i];
+      const d = document.createElement('label'); d.className = 'alim';
+      d.innerHTML = `<input type="checkbox" checked><span class="sw" style="background:${f.cor}"></span>${f.nome}<span class="n" id="n-${f.id}"></span>`;
+      caixas[i] = d.querySelector('input');
+      caixas[i].onchange = e => { visivel[i] = e.target.checked; sincGrupos(); pintar(); };
+      g.appendChild(d);
+    });
+    la.appendChild(g);
+  });
+  document.getElementById('b-todos').onclick = () => { FE.forEach((f, i) => setVis(i, true)); sincGrupos(); pintar(); };
+  document.getElementById('b-nenhum').onclick = () => { FE.forEach((f, i) => setVis(i, false)); sincGrupos(); pintar(); };
   document.getElementById('b-normal').onclick = () => { R.switches.forEach(s => s.estado = s.fechada0); atualizar(); };
   document.getElementById('b-fechar').onclick = () => { R.switches.forEach(s => s.estado = true); atualizar(); };
 
@@ -226,7 +251,7 @@
   // locais: subestacoes (BDGD) e pontos de interesse (OpenStreetMap)
   map.createPane('lugares'); map.getPane('lugares').style.zIndex = 350;
   const ESTILO = {
-    subestacao: { color: '#b8860b', fillColor: '#ffd54a' }, instituicao: { color: '#1565c0', fillColor: '#64b5f6' },
+    subestacao: { color: '#b8860b', fillColor: '#ffd54a' }, usina: { color: '#2e7d32', fillColor: '#81c784' }, instituicao: { color: '#1565c0', fillColor: '#64b5f6' },
     comercio: { color: '#6a1b9a', fillColor: '#ce93d8' }, industria: { color: '#455a64', fillColor: '#b0bec5' }
   };
   const lug = await (await fetch('dados/lugares.json')).json();
@@ -258,6 +283,12 @@
   });
 
   const todos = L.latLngBounds(NODE.map(n => [n[1], n[0]]));
-  map.fitBounds(todos.pad(0.02));
+  // vista pela URL: #lat,lng,zoom ; ?painel=0 inicia com o painel oculto
+  const hv = (location.hash || '').replace('#', '').split(',').map(Number);
+  if (hv.length === 3 && hv.every(isFinite)) map.setView([hv[0], hv[1]], hv[2]); else map.fitBounds(todos.pad(0.02));
+  if (new URLSearchParams(location.search).get('painel') === '0') document.body.classList.add('painel-oculto');
+  // ?abrir=id1,id2 inicia com essas chaves abertas (para compartilhar uma manobra)
+  const abrir = (new URLSearchParams(location.search).get('abrir') || '').split(',').filter(Boolean);
+  R.switches.forEach(sw => { if (abrir.includes(sw.id)) sw.estado = false; });
   atualizar(); zoomCamadas();
 })();
